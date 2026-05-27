@@ -1,0 +1,427 @@
+extends Node2D
+
+var velocidade = Vector2()
+var gravidade = 600
+var tempo_de_espera = 0
+
+var vh = 10
+var desaceleracao = 8
+var corpo_virado = 1
+var parado = true
+var tempo_movimentandose = 0
+export (int, 0, 200) var inercia = 150
+
+onready var area_ativacao = $passaro_01/area_ativacao
+onready var ponto_movimentacao = $caminho_alvo
+onready var alvo_colisao = $caminho_alvo/alvo_colisao
+onready var seta_colisao_negativo = $passaro_01/sc_1n
+onready var seta_colisao_central = $passaro_01/sc_1c
+onready var seta_colisao_positivo = $passaro_01/sc_1p
+
+
+onready var passaro_vivo = $passaro_01
+onready var corpo_vivo = $passaro_01/corpo_vivo
+onready var colisao_p1 = $passaro_01/colisao_p1
+onready var setinha_norde = $passaro_01/seta_nordeste
+onready var setinha_leste = $passaro_01/seta_direita
+onready var setinha_cima = $passaro_01/seta_cima
+onready var setinha_noroe = $passaro_01/seta_noroeste
+onready var setinha_oeste = $passaro_01/seta_esquerda
+
+
+#variaveis do menu inicial
+var ativar_menu = false
+var espera_para_cancelar = 0
+var hora_de_caminhar = false
+onready var menu_de_acoes = $menu_acoes
+onready var menu_inical = $menu_acoes/menu_inicial
+onready var colisao_selecao = $menu_acoes/botao_central
+onready var botao_atacante = $menu_acoes/menu_inicial/botao_ataque
+onready var botao_caminhada = $menu_acoes/menu_inicial/botao_caminhar
+onready var botao_outros = $menu_acoes/menu_inicial/botao_outros
+onready var botao_cancelar01 = $menu_acoes/cancelar_1
+
+#menu ataque
+var escolher_ataque = false
+var preparar_para_saltar = false
+var saltar = false
+var tempo_saltar = 0
+var preparar_para_atirar = false
+var atirar = false
+var tempo_atirar = 0
+var mirando = false
+var mira_apontada = 1
+onready var menu_de_ataque = $menu_acoes/menu_ataque
+onready var botao_de_vouo = $menu_acoes/menu_ataque/botao_vouo
+onready var botao_de_tiro = $menu_acoes/menu_ataque/botao_tiro
+onready var botao_de_defesa = $menu_acoes/menu_ataque/botao_defesa
+onready var seta_de_lancamento = $passaro_01/seta_lancar
+
+#menu outros
+var escolher_outros = false
+var abrir_iventario = false
+onready var iventario = $passaro_01/inventario
+onready var menu_de_outras_acoes = $menu_acoes/menu_outros
+onready var botao_de_danca = $menu_acoes/menu_outros/bocao_danca
+onready var botao_de_confraternizacao = $menu_acoes/menu_outros/b_confratenizar
+onready var botao_mochila = $menu_acoes/menu_outros/botao_mochila
+
+#audio
+export var ativar_selecao_audio = false
+
+export(NodePath) var inventario_caminho
+onready var inventario_dados
+
+func _ready():
+	if inventario_caminho:
+		inventario_dados = get_node(inventario_caminho)
+	colisao_selecao.connect("body_entered", self, "botao_cancelar_ativo")
+	colisao_selecao.connect("body_exited", self, "botao_cancelar_desativado")
+
+func botao_cancelar_ativo(body):
+	if body.is_in_group("maozinha"):
+		if ativar_menu == true:
+			if espera_para_cancelar > 20:
+				botao_cancelar01.visible = true
+	
+func botao_cancelar_desativado(body):
+	if body.is_in_group("maozinha"):
+		botao_cancelar01.visible = false
+	
+func menu_de_controle():
+	menu_de_acoes.global_position = passaro_vivo.global_position
+		
+	if colisao_selecao.monitoring == true:
+		for body in colisao_selecao.get_overlapping_bodies():
+			if body.is_in_group("maozinha"):
+				if Input.is_action_just_pressed("bm_direito"):
+					variavel_global.em_movimento = true
+					ativar_selecao_audio = true
+					ativar_menu = true
+				else:
+					ativar_selecao_audio = false
+				
+				if botao_cancelar01.visible == true:
+						if Input.is_action_just_pressed("bm_esquerdo"):
+							variavel_global.em_movimento = false
+							espera_para_cancelar = 0
+							botao_cancelar01.visible = false
+							ativar_menu = false
+							escolher_ataque = false
+							escolher_outros = false
+						
+				
+	if ativar_menu == true:
+		espera_para_cancelar += 1
+		escolher_ataque = false
+		escolher_outros = false
+		menu_de_acoes.visible = true
+		menu_inical.visible = true
+		botao_atacante.monitoring = true
+		botao_caminhada.monitoring = true
+		botao_outros.monitoring = true
+	else:
+		espera_para_cancelar = 0
+		menu_inical.visible = false
+		botao_atacante.monitoring = false
+		botao_caminhada.monitoring = false
+		botao_outros.monitoring = false
+		
+		
+	#parte do script que faz o objeto do jogador andar
+	if botao_caminhada.monitoring == true:
+		for body in botao_caminhada.get_overlapping_bodies():
+			if body.is_in_group("maozinha"):
+				if Input.is_action_just_pressed("bm_esquerdo"):
+					hora_de_caminhar = true
+					ativar_menu = false
+				
+	# no caso de atacar
+	if botao_atacante.monitoring == true:
+		for body in botao_atacante.get_overlapping_bodies():
+			if body.is_in_group("maozinha"):
+				if Input.is_action_just_pressed("bm_esquerdo"):
+					escolher_ataque = true
+					
+	if escolher_ataque == true:
+		espera_para_cancelar += 1
+		ativar_menu = false
+		escolher_outros = false
+		menu_de_ataque.visible = true
+		botao_de_defesa.monitoring = true
+		botao_de_vouo.monitoring = true
+		botao_de_tiro.monitoring = true
+	else:
+		menu_de_ataque.visible = false
+		botao_de_defesa.monitoring = false
+		botao_de_vouo.monitoring = false
+		botao_de_tiro.monitoring = false
+		
+		
+	if botao_de_vouo.monitoring == true:
+		for body in botao_de_vouo.get_overlapping_bodies():
+			if body.is_in_group("maozinha"):
+				if Input.is_action_just_pressed("bm_esquerdo"):
+					preparar_para_saltar = true
+					ativar_menu = false
+					
+	if botao_de_tiro.monitoring == true:
+		if not inventario_dados.equipando["caixa_2"] == null:
+			for body in botao_de_tiro.get_overlapping_bodies():
+				if body.is_in_group("maozinha"):
+					if Input.is_action_just_pressed("bm_esquerdo"):
+						preparar_para_atirar = true
+						ativar_menu = false
+					
+	#no caso de escolher outras ações
+	if botao_outros.monitoring == true:
+		for body in botao_outros.get_overlapping_bodies():
+			if body.is_in_group("maozinha"):
+				if Input.is_action_just_pressed("bm_esquerdo"):
+					escolher_outros = true
+				
+	if escolher_outros == true:
+		espera_para_cancelar += 1
+		ativar_menu = false
+		escolher_ataque = false
+		menu_de_outras_acoes.visible = true
+		botao_mochila.monitoring = true
+		botao_de_danca.monitoring = true
+		botao_de_confraternizacao.monitoring = true
+	else:
+		menu_de_outras_acoes.visible = false
+		botao_mochila.monitoring = false
+		botao_de_danca.monitoring = false
+		botao_de_confraternizacao.monitoring = false
+		
+	if botao_mochila.monitoring == true:
+		for body in botao_mochila.get_overlapping_bodies():
+			if body.is_in_group("maozinha"):
+				if Input.is_action_just_pressed("bm_esquerdo"):
+					abrir_iventario = true
+					
+		
+func condicao_iventario():
+	if abrir_iventario == true:
+		escolher_outros = false
+		#mostrar iventario
+		iventario.visible = true
+		if Input.is_action_pressed("bm_direito"):
+			variavel_global.em_movimento = false
+			abrir_iventario = false
+		
+	else:
+		iventario.visible = false
+		
+		
+func para_caminhar():
+	alvo_colisao.global_position.y = passaro_vivo.global_position.y
+	
+	if hora_de_caminhar == true:
+		tempo_de_espera += 1
+		#parte do controle com o mouse
+		if mouse_global.m2_mao:
+			if Input.is_action_just_pressed("bm_esquerdo"):
+				if tempo_de_espera > 20:
+					alvo_colisao.monitoring = true
+					ponto_movimentacao.visible = true
+					ponto_movimentacao.global_position.x = mouse_global.m2_mao.global_position.x
+					ponto_movimentacao.global_position.y = mouse_global.m2_mao.global_position.y
+					#para definir qual lado que o passaro precisará ficar virado
+					if passaro_vivo.global_position.x < ponto_movimentacao.global_position.x:
+						corpo_virado = 1
+					if passaro_vivo.global_position.x > ponto_movimentacao.global_position.x:
+						corpo_virado = -1
+						
+		#a parte que faz ele se movimentar
+		if tempo_de_espera > 20:
+			if passaro_vivo.global_position.x != ponto_movimentacao.global_position.x:
+				if passaro_vivo.global_position.x < ponto_movimentacao.global_position.x:
+					parado = false
+					tempo_movimentandose += 1
+					velocidade.x += vh
+				if passaro_vivo.global_position.x > ponto_movimentacao.global_position.x:
+					parado = false
+					tempo_movimentandose += 1
+					velocidade.x -= vh
+				if corpo_vivo.scale.y == 1:
+					corpo_vivo.rotation = 0
+				if corpo_vivo.scale.y == -1:
+					corpo_vivo.rotation = 180
+	else:
+		ponto_movimentacao.visible = false
+		#para resetar a posição do ponto
+		ponto_movimentacao.global_position = passaro_vivo.global_position
+				
+			
+	if alvo_colisao.monitoring:
+		if passaro_vivo in alvo_colisao.get_overlapping_bodies():
+			variavel_global.em_movimento = false
+			parado = true
+			hora_de_caminhar = false
+			tempo_de_espera = 0
+			tempo_movimentandose = 0
+			ponto_movimentacao.visible = false
+			alvo_colisao.monitoring = false
+			
+		
+func para_saltar(_delta):
+	var posicao_mouse = get_global_mouse_position()
+	var direcao = posicao_mouse - passaro_vivo.global_position
+	var distancia = clamp(direcao.length() * 0.01, 0, 2.5)
+	
+	if saltar == true:
+		tempo_saltar += 1
+	
+	if preparar_para_saltar == true:
+		tempo_de_espera += 1
+		#para os botões não ficarem aparecendo
+		escolher_ataque = false
+		
+		if tempo_de_espera > 20:
+			if Input.is_action_pressed("bm_esquerdo"):
+				mirando = true
+						
+				if corpo_virado == 1:
+					corpo_vivo.scale.x = -1
+					corpo_vivo.scale.y = 1
+				if corpo_virado == -1:
+					corpo_vivo.scale.y = -1
+					corpo_vivo.scale.x = -1
+							
+				#parte do código sobre a seta guia
+				seta_de_lancamento.rotation = direcao.angle()
+				seta_de_lancamento.visible = true
+				seta_de_lancamento.scale.x = distancia
+				
+				if corpo_virado == 1:
+					seta_de_lancamento.scale.x = -(distancia + 1)
+				else:
+					seta_de_lancamento.scale.x = -(distancia - 1)
+					
+					
+			if Input.is_action_just_released("bm_esquerdo"):
+				tempo_de_espera = 0
+				mirando = false
+				preparar_para_saltar = false
+				saltar = true
+				seta_de_lancamento.visible = false
+					
+				if not saltar == false:
+					# Define a força do lançamento (ajuste o multiplicador)
+					var forca = direcao.normalized() * -distancia * 1200
+					velocidade = forca
+					
+	else:
+		seta_de_lancamento.visible = false
+			
+func para_atirar():
+	var posicao_mouse = get_global_mouse_position()
+	var direcao = posicao_mouse - passaro_vivo.global_position
+	
+	if preparar_para_atirar:
+		tempo_atirar += 1
+		#para os botões não ficarem aparecendo
+		escolher_ataque = false
+		#mirando
+		mirando = true
+		corpo_vivo.rotation = direcao.angle()
+		#movimentação do personagem
+		if corpo_virado == 1: 
+			corpo_vivo.scale.y = 1
+			corpo_vivo.scale.x = 1 
+		if corpo_virado == -1:
+			corpo_vivo.scale.y = -1
+			corpo_vivo.scale.x = 1 
+					
+	#parte do código que faz o personagem atirar
+	if tempo_atirar > 10:
+		if Input.is_action_just_pressed("bm_esquerdo"):
+			variavel_global.em_movimento = false
+			mirando = false
+			
+	
+func lei_de_newton(delta):
+	#para evitar conflito com objetos do tipo rigidbody2d
+	# Gravidade
+	velocidade.y += gravidade * delta
+	
+	# Move o corpo considerando colisões
+	velocidade = passaro_vivo.move_and_slide(velocidade, Vector2.UP, 4, PI/4, false)
+	
+	if not hora_de_caminhar:
+		if not saltar:
+			velocidade.x = lerp(velocidade.x, 0, desaceleracao * delta)
+	
+	# Verifica colisão com o chão pelos Raycasts
+	if saltar:
+		if tempo_saltar > 30:
+			if (seta_colisao_negativo.is_colliding() or seta_colisao_central.is_colliding() or seta_colisao_positivo.is_colliding()):
+				variavel_global.em_movimento = false
+				# Parar completamente o movimento vertical e horizontal
+				velocidade = Vector2.ZERO
+				saltar = false
+				tempo_saltar = 0
+				if corpo_virado == 1:
+					corpo_vivo.rotation_degrees = 0
+				if corpo_virado == -1:
+					corpo_vivo.rotation_degrees = 180
+				
+	for index in get_slide_count():
+		var colisao = get_slide_collision(index)
+		if colisao.collider.is_in_group("boddies"):
+			colisao.collider.apply_central_impulse(-colisao.normal * inercia)
+				
+				
+func ativacao_ragdoll():
+	if saltar:
+		var impacto = velocidade.length()
+
+		# colisão pela direita
+		if setinha_leste.is_colliding():
+			velocidade.x -= impacto / 10
+
+		# colisão pela esquerda
+		if setinha_oeste.is_colliding():
+			velocidade.x += impacto / 10
+
+		# colisão em cima
+		if setinha_cima.is_colliding() or setinha_norde.is_colliding() or setinha_noroe.is_colliding():
+			velocidade.y += impacto / 8
+
+
+	
+	
+func aparencia():
+	var posicao_mouse = get_global_mouse_position()
+	var direcao = posicao_mouse - passaro_vivo.global_position
+	var _distancia = direcao.length() * 0.01  # ajusta o fator (0.01) conforme quiser
+				
+	if hora_de_caminhar == true:
+		if corpo_virado == 1:
+			corpo_vivo.scale.x = 1
+			corpo_vivo.scale.y = 1
+		if corpo_virado == -1:
+			corpo_vivo.scale.x = -1
+			corpo_vivo.scale.y = 1
+				
+	if mirando == true:
+		corpo_vivo.rotation = direcao.angle()
+		if posicao_mouse.x > passaro_vivo.global_position.x:
+			corpo_virado = 1
+		if posicao_mouse.x < passaro_vivo.global_position.x:
+			corpo_virado = -1
+		
+			
+func _process(_delta):
+	menu_de_controle()
+	aparencia()
+	condicao_iventario()
+	
+func _physics_process(delta):
+	lei_de_newton(delta)
+	para_caminhar()
+	para_saltar(delta)
+	para_atirar()
+	ativacao_ragdoll()
+	

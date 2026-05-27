@@ -1,0 +1,155 @@
+extends Spatial
+
+var velocidade = Vector3()
+var gravidade = 60
+var vhorizontal = 10
+var desaceleracao = 8
+var virado = 1
+var mover_se = false
+
+var forca_do_pulo = 15
+var tempo_pulo = 0
+var tempo_pulo_max = 90
+var tempo_pulo_min = 2
+var chance_pulo = 6
+
+onready var zumbi = $zumbi_normal
+onready var corpo = $zumbi_normal/corpo
+onready var ponto_z = $posicao_z
+
+
+onready var raio_direita = $zumbi_normal/raio_direita
+onready var raio_esquerda = $zumbi_normal/raio_esquerda
+onready var raio_cima = $zumbi_normal/raio_cima
+onready var raio_baixo = $zumbi_normal/raio_baixo
+onready var raio_cd = $zumbi_normal/raio_cd
+onready var raio_ce = $zumbi_normal/raio_ce
+
+var esta_segurando = false
+
+onready var area_deteccao = $zumbi_normal/area_colisao
+onready var area_direita = $zumbi_normal/area_codi
+onready var area_esquerda = $zumbi_normal/area_coes
+
+var tempo_ricochete = 0
+
+
+func _ready():
+	randomize()
+	
+	raio_direita.enabled = true
+	raio_esquerda.enabled = true
+	raio_cima.enabled = true
+	raio_cd.enabled = true
+	raio_ce.enabled = true
+	
+	
+func movimentacao():
+	zumbi.global_translation.z = ponto_z.global_translation.z
+	ponto_z.global_translation.x = zumbi.global_translation.x
+
+func aparencia():
+	if virado > 0:
+		corpo.scale.x = 1
+	if virado < 0:
+		corpo.scale.x = -1
+
+func atacar_jogador():
+	var det_direita = false
+	var det_esquerda = false
+	var corpo_na_es = raio_esquerda.get_collider()
+	var corpo_na_di = raio_direita.get_collider()
+	
+	#colisao para a direita
+	if raio_direita.is_colliding():
+		det_direita = true
+		if corpo_na_di.is_in_group("jogador"):
+			var player = corpo_na_di.get_parent()
+			virado = 1
+			esta_segurando = true
+				
+			if player:
+				pass
+				
+	if not raio_direita.is_colliding():
+		if not det_esquerda:
+			esta_segurando = false
+				
+	#colisao para a esquerda
+	if raio_esquerda.is_colliding():
+		det_esquerda = true
+		if corpo_na_es.is_in_group("jogador"):
+			var player = corpo_na_es.get_parent()
+			virado = -1
+			esta_segurando = true
+				
+			if player:
+				pass
+			
+	if not raio_esquerda.is_colliding():
+		if not det_direita:
+			esta_segurando = false
+			
+			
+func efeito_do_ricochete():
+	var ativar_efeito = false
+	
+	if area_deteccao.monitoring:
+		for body in area_deteccao.get_overlapping_bodies():
+			if body.is_in_group("jogador"):
+				var player = body.get_parent()
+				
+				if player and player.saltando:
+					ativar_efeito = true
+					break
+			
+	if ativar_efeito == true:
+		mover_se = true
+		if area_esquerda.monitoring:
+			for body in area_esquerda.get_overlapping_bodies():
+				if body.is_in_group("jogador"):
+					velocidade.x += 10
+					break
+		if area_direita.monitoring:
+			for body in area_direita.get_overlapping_bodies():
+				if body.is_in_group("jogador"):
+					velocidade.x -= 10
+					break
+	else:
+		mover_se = false
+	
+func saltos_aleatorios():
+	# Atualiza o tempo
+	tempo_pulo -= get_physics_process_delta_time()
+	
+	# Checa se está no chão
+	raio_baixo.enabled = true
+	var no_chao = raio_baixo.is_colliding()
+	
+	if not esta_segurando:
+		if tempo_pulo <= 0 and no_chao:
+			# Decide se vai pular
+			if randf() <= chance_pulo:
+				velocidade.y = forca_do_pulo
+			
+			# Reseta o tempo com valor aleatório
+			tempo_pulo = rand_range(tempo_pulo_min, tempo_pulo_max)
+
+func fisica_na_pratica(delta):
+	velocidade = zumbi.move_and_slide(velocidade, Vector3.UP)
+	
+	velocidade.y -= gravidade * delta
+	velocidade.z = 0
+	
+	if mover_se == false:
+		velocidade.x = lerp(velocidade.x, 0, desaceleracao * delta)
+	
+func _process(delta):
+	atacar_jogador()
+	aparencia()
+	
+func _physics_process(delta):
+	movimentacao()
+	saltos_aleatorios()
+	efeito_do_ricochete()
+	fisica_na_pratica(delta)

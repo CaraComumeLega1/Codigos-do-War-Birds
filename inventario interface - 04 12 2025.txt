@@ -1,0 +1,200 @@
+extends Control
+
+var item_selecionado = null
+var estado_inv = null
+var escolher_encaixe = false
+var tipo_item = null
+
+#painel de opções
+onready var barra_opcoes = $bo
+#todos os botões dentro do painel
+onready var b_equipar = $bo/barra_opcoes/lista_vertical/equipar
+onready var b_desequipar = $bo/barra_opcoes/lista_vertical/desequipar
+onready var se_livrar = $bo/barra_opcoes/lista_vertical/se_livrar
+onready var encaixe_1 = $bo/barra_opcoes/lista_vertical/encaixe_1
+onready var encaixe_2 = $bo/barra_opcoes/lista_vertical/encaixe_2
+
+onready var punhos = $painel_equipados/grade_blocos/inv_b1/icone_punhos
+
+#lista de armas cc / botao das armas
+
+#panela
+onready var botao_panela = $painel_nomes/barras_painel/armas/lista_vertical/panela
+#ic é uma sigla para icone
+onready var ic_panela1 = $painel_equipados/grade_blocos/inv_b1/ic_pan_n1
+onready var ic_panela2 = $painel_equipados/grade_blocos/inv_b2/ic_pan_n2
+
+#lista das armas de fogo
+
+onready var botao_escopeta_padrao = $painel_nomes/barras_painel/armas/lista_vertical/esc_pa
+onready var ic_escopeta_padrao = $painel_equipados/grade_blocos/inv_b2/ic_esc_padrao
+
+export(NodePath) var inventario_caminho
+onready var inventario
+
+
+func _ready():
+	if inventario_caminho:
+		inventario = get_node(inventario_caminho)
+		
+	if item_selecionado == null:
+		barra_opcoes.visible = false
+	
+
+func inventario_basico():
+	if inventario.equipando["caixa_1"] == null:
+		punhos.visible = true
+	else:
+		punhos.visible = false
+		
+	if b_equipar.pressed:
+		estado_inv = "equipando"
+		
+	if b_desequipar.pressed:
+		estado_inv = "desequipando"
+
+#para armas corpo a corpo
+
+func condicao_panela():
+	# Verificar se o jogador tem uma panela na lista
+	if "panela" in inventario.mochila:
+		botao_panela.visible = true
+	else:
+		botao_panela.visible = false
+		
+	# Se o botão foi clicado, selecionar item
+	if botao_panela.pressed:
+		tipo_item = "cc"
+		estado_inv = null
+		escolher_encaixe = false
+		item_selecionado = "panela"
+		barra_opcoes.visible = true
+		se_livrar.visible = true
+		barra_opcoes.global_position = botao_panela.rect_global_position
+	
+	#para os icones
+	if inventario.equipando["caixa_1"] == "panela":
+		ic_panela1.visible = true
+	else:
+		ic_panela1.visible = false
+
+	# Segundo slot (caixa_2)
+	if inventario.equipando["caixa_2"] == "panela":
+		ic_panela2.visible = true
+	else:
+		ic_panela2.visible = false
+		
+	if item_selecionado == "panela":
+		if inventario.equipando["caixa_1"] == "panela" or inventario.equipando["caixa_2"] == "panela":
+			b_equipar.visible = false
+			b_desequipar.visible = true
+		else:
+			if escolher_encaixe == true:
+				b_equipar.visible = false
+				b_desequipar.visible = false
+			else:
+				b_equipar.visible = true
+				b_desequipar.visible = false
+		
+		if estado_inv == "equipando":
+			encaixe_1.visible = true
+			encaixe_2.visible = true
+			if b_equipar.pressed:
+				escolher_encaixe = true
+				se_livrar.visible = false
+				
+			if inventario.equipando["caixa_1"] == "panela":
+				encaixe_1.disabled = true
+			else:
+				encaixe_1.disabled = false
+				
+			if inventario.equipando["caixa_2"] == "panela":
+				encaixe_2.disabled = true
+			else:
+				encaixe_2.disabled = false
+				
+			if encaixe_1.pressed:
+				barra_opcoes.visible = false
+				inventario.equipar("caixa_1", "panela")
+				se_livrar.visible = true
+				if inventario.equipando["caixa_2"] == "panela":
+					inventario.desequipar("caixa_2")
+				escolher_encaixe = false
+				estado_inv = null
+					
+			if encaixe_2.pressed:
+				barra_opcoes.visible = false
+				inventario.equipar("caixa_2", "panela")
+				se_livrar.visible = true
+				if inventario.equipando["caixa_1"] == "panela":
+					inventario.desequipar("caixa_1")
+				escolher_encaixe = false
+				estado_inv = null
+				
+		else:
+			encaixe_1.visible = false
+			encaixe_2.visible = false
+					
+		if estado_inv == "desequipando":
+			if b_desequipar.pressed:
+				barra_opcoes.visible = false
+				estado_inv = null
+				
+			if inventario.equipando["caixa_1"] == "panela":
+				inventario.desequipar("caixa_1")
+				
+			if inventario.equipando["caixa_2"] == "panela":
+				inventario.desequipar("caixa_2")
+
+#para armas de fogo
+
+func condicao_bebe_pombo():
+	pass
+
+func condicao_escopeta_padrao():
+	if "escopeta_n1" in inventario.mochila:
+		botao_escopeta_padrao.visible = true
+	else:
+		botao_escopeta_padrao.visible = false
+		
+	if botao_escopeta_padrao.pressed:
+		estado_inv = null
+		item_selecionado = "escopeta_n1"
+		escolher_encaixe = false
+		barra_opcoes.visible = true
+		se_livrar.visible = true
+		barra_opcoes.global_position = botao_escopeta_padrao.rect_global_position
+		
+	if inventario.equipando["caixa_2"] == "escopeta_n1":
+		ic_escopeta_padrao.visible = true
+	else:
+		ic_escopeta_padrao.visible = false
+		
+	if item_selecionado == "escopeta_n1":
+		if b_equipar.pressed:
+			barra_opcoes.visible = false
+			inventario.equipar("caixa_2", "escopeta_n1")
+			item_selecionado = null
+			
+		if b_desequipar.pressed:
+			barra_opcoes.visible = false
+			inventario.desequipar("caixa_2")
+			item_selecionado = null
+			
+		if inventario.equipando["caixa_2"] == "escopeta_n1":
+			b_equipar.visible = false
+			b_desequipar.visible = true
+		else:
+			b_equipar.visible = true
+			b_desequipar.visible = false
+		
+
+
+func ao_apertar_botao():
+	barra_opcoes.visible = true
+	
+func _process(_delta):
+	inventario_basico()
+	condicao_panela()
+	#armas de fogo
+	condicao_escopeta_padrao()
