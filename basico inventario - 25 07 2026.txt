@@ -1,0 +1,30 @@
+extends KinematicBody
+
+onready var inventario_3d = $corpo/inventario
+onready var fuzil_normal = $corpo/inventario/fuzil_normal
+
+onready var posicao_1 = $corpo/inventario/iposicao_1
+onready var posicao_2 = $corpo/inventario/iposicao_2
+
+var espaco = 0
+var inventario = ["maos", "fuzil", "baioneta"]
+var item_selecionado = inventario[espaco]
+		
+func mostrar_item():
+	if item_selecionado == "fuzil" or item_selecionado == "baioneta":
+		fuzil_normal.rotation_degrees.z = 0
+		fuzil_normal.global_translation = posicao_1.global_translation
+	else:
+		fuzil_normal.rotation_degrees.z = 116.098
+		fuzil_normal.global_translation = posicao_2.global_translation
+
+func selecionar_caixa():
+	if Input.is_action_just_pressed("b_caixa_1"):
+		espaco = (espaco + 1) % inventario.size()
+	if Input.is_action_just_pressed("b_caixa_2"):
+		espaco = (espaco - 1 + inventario.size()) % inventario.size()
+	
+		
+func _process(delta):
+	selecionar_caixa()
+	mostrar_item()

@@ -1,0 +1,287 @@
+extends Spatial
+
+var pontos_vida = 150
+var esta_morto = false
+
+var velocidade = Vector3()
+var gravidade = 60
+var vhorizontal = 6
+var desaceleracao = 8
+var recochete = 10
+var virado = 1
+var mover_se = false
+
+
+var forca_do_pulo = 150
+var tempo_pulo = 0
+var tempo_pulo_max = 90
+var tempo_pulo_min = 2
+var chance_pulo = 6
+
+var forca_arranhao = 20
+var forca_mordida = 40
+
+onready var zumbi = $zumbi_normal
+onready var corpo = $zumbi_normal/corpo
+onready var ponto_z = $posicao_z
+
+onready var raio_direita = $zumbi_normal/raio_direita
+onready var raio_esquerda = $zumbi_normal/raio_esquerda
+onready var raio_cima = $zumbi_normal/raio_cima
+onready var raio_baixo = $zumbi_normal/raio_baixo
+onready var raio_cd = $zumbi_normal/raio_cd
+onready var raio_ce = $zumbi_normal/raio_ce
+
+var esta_segurando = false
+
+#lembre-se de não utiliza-se dessas variaveis
+#porque elas pertencem a função do recochete
+onready var area_deteccao = $zumbi_normal/area_colisao
+onready var area_direita = $zumbi_normal/area_codi
+onready var area_esquerda = $zumbi_normal/area_coes
+
+var modo_ataque = false
+onready var area_ataque = $zumbi_normal/area_ataque
+onready var posicao_ataque = $poscao_ataque
+
+var tempo_ricochete = 0
+
+var tempo_acao = 0
+var acao_escolhida = null
+var lista_de_acoes = [
+	"andar_para_direita",
+	"andar_para_esquerda",
+	"pular",
+	"ficar_parado",
+]
+
+
+var tempo_ataque = 0
+var ataque_escolhido = null
+var lista_de_ataques = [
+	"agarrar",
+	"morder",
+	"arranhar",
+	"saltar"
+]
+
+func _ready():
+	randomize()
+	
+	raio_direita.enabled = true
+	raio_esquerda.enabled = true
+	raio_cima.enabled = true
+	raio_cd.enabled = true
+	raio_ce.enabled = true
+	
+	
+func sorteamento_de_decisao():
+	if not modo_ataque:
+		if not tempo_acao > 49:
+			tempo_acao += 1
+			
+		if tempo_acao > 49:
+			acao_escolhida = lista_de_acoes[randi() % lista_de_acoes.size()]
+			tempo_acao = 0
+	else:
+		tempo_acao = 0
+		
+	
+func movimentacao(delta):
+	zumbi.global_translation.z = ponto_z.global_translation.z
+	ponto_z.global_translation.x = zumbi.global_translation.x
+	
+	if not modo_ataque:
+		if acao_escolhida == "andar_para_direita":
+			virado = 1
+			vhorizontal = 2
+			desaceleracao = 4
+			mover_se = true
+			if velocidade.x > vhorizontal:
+				velocidade.x -= desaceleracao * delta
+			else:
+				velocidade.x += vhorizontal * delta
+		
+		if acao_escolhida == "andar_para_esquerda":
+			virado = -1
+			vhorizontal = 2
+			desaceleracao = 3
+			mover_se = true
+			if velocidade.x < -vhorizontal:
+				velocidade.x += desaceleracao * delta
+			else:
+				velocidade.x -= vhorizontal * delta
+		
+		#corrigir direção quando ele colidir com uma parede
+		var parede_na_es = raio_esquerda.get_collider()
+		var parede_na_di = raio_direita.get_collider()
+		if raio_baixo.is_colliding():
+			#colisao para a direita
+			if raio_direita.is_colliding():
+				if parede_na_di.is_in_group("parede"):
+					acao_escolhida = "andar_para_esquerda"
+						
+			if raio_esquerda.is_colliding():
+				if parede_na_es.is_in_group("parede"):
+					acao_escolhida = "andar_para_direita"
+		
+		
+		#se ele ficar parado
+		if acao_escolhida == "ficar_parado":
+			mover_se = false
+			
+		#se ele pular
+		raio_baixo.enabled = true
+		if acao_escolhida == "pular":
+			mover_se = false
+			if raio_baixo.is_colliding():
+				velocidade.y += forca_do_pulo * delta
+	else:
+		var linha_de_frente = variavel_global.pa_lfrente
+	#script para seguir jogador
+		if not esta_segurando:
+			if linha_de_frente:
+				posicao_ataque.global_translation.x = linha_de_frente.global_translation.x
+			mover_se = true
+			vhorizontal = 6
+			desaceleracao = 8
+			if zumbi.global_translation.x < posicao_ataque.global_translation.x:
+				#direita
+				virado = 1
+				if velocidade.x > vhorizontal:
+					velocidade.x -= desaceleracao * delta
+				else:
+					velocidade.x += vhorizontal * delta
+			if zumbi.global_translation.x > posicao_ataque.global_translation.x:
+				#esquerda
+				virado = -1
+				if velocidade.x < -vhorizontal:
+					velocidade.x += desaceleracao * delta
+				else:
+					velocidade.x -= vhorizontal * delta
+			
+			if mover_se == false:
+				velocidade.x = lerp(velocidade.x, 0, desaceleracao * delta)
+	
+	
+func aparencia():
+	if virado > 0:
+		corpo.scale.x = 1
+	if virado < 0:
+		corpo.scale.x = -1
+
+func atacar_jogador():
+	var det_direita = false
+	var det_esquerda = false
+	var corpo_na_es = raio_esquerda.get_collider()
+	var corpo_na_di = raio_direita.get_collider()
+	
+	var jogador_corpo = area_ataque.get_overlapping_bodies()
+	
+	for body in area_ataque.get_overlapping_bodies():
+		if body.is_in_group("jogador"):
+			modo_ataque = true
+	
+	#colisao para a direita
+	if raio_direita.is_colliding():
+		det_direita = true
+		if corpo_na_di.is_in_group("jogador"):
+			var jogador = corpo_na_di.get_parent()
+			virado = 1
+			sorteamento_ataques()
+			#fazer o jogador levar dano
+			if jogador:
+				pass
+				
+	if not raio_direita.is_colliding():
+		if not det_esquerda:
+			esta_segurando = false
+				
+	#colisao para a esquerda
+	if raio_esquerda.is_colliding():
+		det_esquerda = true
+		if corpo_na_es.is_in_group("jogador"):
+			var jogador = corpo_na_es.get_parent()
+			virado = -1
+			sorteamento_ataques()
+			#fazer o jogador levar dano
+			if jogador:
+				pass
+			
+	if not raio_esquerda.is_colliding():
+		if not det_direita:
+			esta_segurando = false
+			
+			
+func sorteamento_ataques():
+	if modo_ataque:
+		if not esta_segurando:
+			if not tempo_ataque > 29:
+				tempo_ataque += 1
+					
+			if tempo_ataque > 29:
+				ataque_escolhido = lista_de_ataques[randi() % lista_de_ataques.size()]
+				tempo_ataque = 0
+			
+	if ataque_escolhido == "agarrar":
+		esta_segurando = true
+	else:
+		esta_segurando = false
+			
+func efeito_do_ricochete():
+	var ativar_efeito = false
+	
+	if area_deteccao.monitoring:
+		for body in area_deteccao.get_overlapping_bodies():
+			if body.is_in_group("jogador"):
+				var player = body.get_parent()
+				
+				if player and player.saltando:
+					ativar_efeito = true
+					acao_escolhida == "ficar_parado"
+					break
+			
+	if ativar_efeito == true:
+		mover_se = true
+		if area_esquerda.monitoring:
+			for body in area_esquerda.get_overlapping_bodies():
+				if body.is_in_group("jogador"):
+					velocidade.x += recochete
+					break
+		if area_direita.monitoring:
+			for body in area_direita.get_overlapping_bodies():
+				if body.is_in_group("jogador"):
+					velocidade.x -= recochete
+					break
+	else:
+		mover_se = false
+		
+func chutado_pra_direita():
+	velocidade.x += 6
+	
+func chutado_pra_esquerda():
+	velocidade.x -= 6
+
+func fisica_na_pratica(delta):
+	velocidade = zumbi.move_and_slide(velocidade, Vector3.UP)
+	
+	velocidade.y -= gravidade * delta
+	velocidade.z = 0
+	
+func como_morrer():
+	if pontos_vida < 1:
+		esta_morto = true
+		
+	if esta_morto == true:
+		self.queue_free()
+	
+func _process(delta):
+	sorteamento_de_decisao()
+	aparencia()
+	como_morrer()
+	
+func _physics_process(delta):
+	atacar_jogador()
+	efeito_do_ricochete()
+	movimentacao(delta)
+	fisica_na_pratica(delta)

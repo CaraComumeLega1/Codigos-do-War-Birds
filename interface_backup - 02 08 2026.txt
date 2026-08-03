@@ -1,0 +1,59 @@
+extends CanvasLayer
+
+
+var menu_selecionado = null
+var escolher_passaro = false
+
+onready var interface_normal = $Control/interface_normal
+onready var botao_menu = $Control/interface_normal/botao_de_menu
+
+onready var menu_pausa = $Control/menu_pausa
+onready var volta_pausa = $Control/menu_pausa/painel_pausa/voltar_pausa
+onready var b_sair = $Control/menu_pausa/painel_pausa/contedor_pausa/b_sair
+
+onready var b_classe = $Control/menu_pausa/painel_pausa/contedor_pausa/b_classe
+onready var menu_selecao = $Control/menu_selecao
+
+var mapa = preload("res://modelos/ab_cenarios/cenario_teste3d.tscn").instance()
+
+func fazer_interface_funcionar():
+	if botao_menu.pressed:
+		variavel_global.jogo_pausado = true
+		menu_selecionado = "pausa"
+		
+	if menu_selecionado == null:
+		interface_normal.visible = true
+	else:
+		interface_normal.visible = false
+
+func fazer_menu_pausa_funcionar():
+	if volta_pausa.pressed:
+		variavel_global.jogo_pausado = false
+		menu_selecionado = null
+		
+	if menu_selecionado == "pausa":
+		menu_pausa.visible = true
+	else:
+		menu_pausa.visible = false
+		
+	if b_classe.pressed:
+		escolher_passaro = true
+		
+	if escolher_passaro == true:
+		menu_selecao.visible = true
+	else:
+		menu_selecao.visible = false
+		
+	if not menu_selecionado == "pausa":
+		escolher_passaro = false
+		
+func sair_do_servidor():
+	if b_sair.pressed:
+		variavel_global.menu = "servidores"
+		if mapa:
+			mapa.queue_free()
+		
+func _process(delta):
+	fazer_interface_funcionar()
+	fazer_menu_pausa_funcionar()
+	sair_do_servidor()
