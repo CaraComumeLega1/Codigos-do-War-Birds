@@ -1,0 +1,14 @@
+extends Position3D
+
+var linha_frente: PackedScene = preload("res://modelos/passaros/de_guerra/basico/basico.tscn")
+# Called when the node enters the scene tree for the first time.
+func sumonar_jogador():
+	if multi_global.sumonar_jogador == true:
+		if variavel_global.classe_escolhida == "linha_frente":
+			if not variavel_global.estou_vivo == true:
+				var passaro_1 = linha_frente.instance()
+				self.add_child(passaro_1)
+			multi_global.sumonar_jogador = false
+
+func _process(delta):
+	sumonar_jogador()

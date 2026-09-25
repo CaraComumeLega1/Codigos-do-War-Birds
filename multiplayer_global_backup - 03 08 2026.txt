@@ -1,0 +1,17 @@
+extends Node
+
+var nome_jogador = null
+
+var idg_servidor = null
+
+var idg_noname = null
+
+var idg_num_jogadores = null
+
+var idg_ser_senha = null
+
+var idg_capitulo = null
+
+var idg_fileira = null
+
+var sumonar_jogador = false

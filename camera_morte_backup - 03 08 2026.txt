@@ -1,0 +1,11 @@
+extends Node
+
+#esse código foi criado para uma câmera que só é usada quando não tem nenhum modelo do jogador vivo durante a partida
+onready var camera_morte = $camera_morte
+
+func camera_do_pos_vida():
+	if variavel_global.estou_vivo == false:
+		camera_morte.current = true
+		
+func _process(delta):
+	camera_do_pos_vida()

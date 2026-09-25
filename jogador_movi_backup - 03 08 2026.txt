@@ -1,0 +1,446 @@
+extends Spatial
+
+#o sacout do tf2 possui apenas 125 de HP
+var pontos_vida = 150
+var tempo_vida = 20
+var estamina = 100
+var tempo_estamina = 20
+
+onready var interface_da_classe = $interface_classe
+onready var txt_vida = $interface_classe/interface_basico/vida
+onready var txt_estamina = $interface_classe/interface_basico/estamina
+
+#variaveis de movimentacao
+var velocidade = Vector3()
+var gravidade = 60
+var tempo_de_espera = 0
+
+var vhorizontal = 10
+var desaceleracao = 8
+var virado = 1
+
+var forca_pulo = 18
+var forca_maxima = 45
+var forca_minima = 12
+var vetor_pulo = Vector3()
+
+var saltando = false
+var sem_chao = false
+onready var raio_c2 = $george_redwoody/raio_chao2 #raycast do chão
+
+#variaveis de dano
+var foi_segurado = false
+
+onready var raio_di = $george_redwoody/raio_direita
+onready var raio_es = $george_redwoody/raio_esquerda
+
+#variaveis da camera
+onready var basico_camera = $basico_camera
+var aumentar_camera = false
+var diminuir_camera = false
+onready var mouse_3d = $posicao_mouse
+
+var mover_se = false
+var preparar_saltar = false
+var dir_saltando = 0
+var mirar_saltar = false
+var mirar_atacar = false
+
+onready var basico = $george_redwoody
+onready var corpo = $george_redwoody/corpo
+onready var poscicao_z = $ponto_z
+onready var alvaro = $alvo
+onready var alvaro_area = $alvo/alvo_area
+
+
+onready var area_ataque = $george_redwoody/area_ataque
+
+var tempo_dano = 0
+onready var txt_item = $interface_classe/interface_basico/item
+
+func _ready():
+	variavel_global.estou_vivo = true
+	variavel_global.pa_lfrente = basico
+
+func pegar_posicao_mouse_plano():
+	var mouse_pos = get_viewport().get_mouse_position()
+	
+	var from = basico_camera.project_ray_origin(mouse_pos)
+	var dir = basico_camera.project_ray_normal(mouse_pos)
+	
+	# Plano fixo em Z = 0
+	var distancia = -from.z / dir.z
+	var posicao = from + dir * distancia
+	
+	return posicao
+			
+	
+func camera_condicao():
+	if variavel_global.estou_vivo == true:
+		basico_camera.current = true
+		basico_camera.global_translation.y = basico.global_translation.y
+		basico_camera.global_translation.x = basico.global_translation.x
+		
+			
+		if saltando == false:
+			if not preparar_saltar:
+				if not basico.item_selecionado == "fuzil":
+					diminuir_camera = true
+		elif foi_segurado == true:
+			diminuir_camera = true
+			aumentar_camera = false
+			
+		if diminuir_camera == true:
+			if not basico_camera.fov < 71:
+				basico_camera.fov -= 1
+					
+		#para garantir com que a camera continue ampliando
+		#pois a ideia aqui é fazer a camera ampliar e só voltar
+		#tamanho normal depois que o jogador colidir no chão
+		if aumentar_camera == true:
+			if not basico_camera.fov > 109:
+				basico_camera.fov += 1
+			
+	
+func fazer_interface_funcionar():
+	if not variavel_global.jogo_pausado:
+		interface_da_classe.visible = true
+	else:
+		interface_da_classe.visible = false
+	
+	txt_vida.text = "Vida: " + str(pontos_vida)
+	txt_estamina.text = "estamina: " + str(estamina)
+	txt_item.text = "item: " + str(basico.item_selecionado)
+		
+func recuperar_estamina():
+	if not estamina > 99:
+		if tempo_estamina > 14:
+			estamina += 1
+			tempo_estamina = 0
+		else:
+			tempo_estamina += 1
+	
+func aparencia_primaria():
+	var pos_mouse = pegar_posicao_mouse_plano()
+	mouse_3d.global_translation.z = basico.global_translation.z
+	mouse_3d.global_translation.y = pos_mouse.y
+	mouse_3d.global_translation.x = pos_mouse.x
+	
+	if not saltando:
+		#lado direito
+		if basico.global_translation.x < mouse_3d.global_translation.x:
+			if preparar_saltar:
+				dir_saltando = -1
+				if mirar_saltar:
+					corpo.scale.x = 1
+					corpo.scale.y = -1
+			elif mirar_atacar:
+				corpo.scale.y = -1
+				corpo.scale.x = -1
+			else:
+				corpo.scale.y = 1
+				corpo.scale.x = 1
+					
+		#lado esquerdo
+		if basico.global_translation.x > mouse_3d.global_translation.x:
+			if preparar_saltar:
+				dir_saltando = 1
+				if mirar_saltar:
+					corpo.scale.y = 1
+					corpo.scale.x = 1
+			elif mirar_atacar:
+				corpo.scale.y = 1
+				corpo.scale.x = -1
+			else:
+				corpo.scale.y = 1
+				corpo.scale.x = -1
+				
+	else:
+		if dir_saltando > 0:
+			corpo.scale.y = 1
+			corpo.scale.x = 1
+		if dir_saltando < 0:
+			corpo.scale.y = 1
+			corpo.scale.x = -1
+	
+func movimentacao(delta):
+	var pos_mouse = pegar_posicao_mouse_plano()
+	
+	if foi_segurado:
+		mover_se = false
+		alvaro_area.monitoring = false
+		alvaro.visible = false
+		alvaro.global_translation.x = basico.global_translation.x
+	else:
+		#se ele estiver no chão
+		if raio_c2.is_colliding():
+			if not variavel_global.jogo_pausado:
+				if Input.is_action_pressed("bm_direito"):
+					alvaro.global_translation.x = pos_mouse.x
+					alvaro_area.monitoring = true
+					if not preparar_saltar:
+						mover_se = true
+			
+		if mover_se == true:
+			alvaro.visible = true
+			tempo_de_espera += 1
+			if tempo_de_espera > 10:
+				if basico.global_translation.x != alvaro.global_translation.x:
+					if basico.global_translation.x < alvaro.global_translation.x:
+						if velocidade.x > 10:
+							velocidade.x -= desaceleracao * delta
+						else:
+							velocidade.x += vhorizontal * delta
+					if basico.global_translation.x > alvaro.global_translation.x:
+						if velocidade.x < -10:
+							velocidade.x += desaceleracao * delta
+						else:
+							velocidade.x -= vhorizontal * delta
+		else:
+			alvaro.visible = false
+			alvaro.global_translation.x = basico.global_translation.x
+			
+			
+		if alvaro_area.monitoring:
+			if not Input.is_action_pressed("bm_direito"):
+				if basico in alvaro_area.get_overlapping_bodies():
+					mover_se = false
+					alvaro_area.monitoring = false
+	
+func para_saltar(delta):
+	raio_c2.enabled = true
+	var pos_mouse = pegar_posicao_mouse_plano()
+	var observacao = basico.global_translation - mouse_3d.global_translation
+	vetor_pulo = observacao.normalized()
+	
+	if not basico.item_selecionado == "fuzil":
+		if not mover_se:
+			if raio_c2.is_colliding():
+				if Input.is_action_pressed("b_pular"):
+					if estamina > 24:
+						preparar_saltar = true
+					aumentar_camera = true
+					diminuir_camera = false
+				else:
+					if not Input.is_action_pressed("bm_esquerdo"):
+						diminuir_camera = true
+						aumentar_camera = false
+						
+		if preparar_saltar:
+			if Input.is_action_pressed("bm_esquerdo"):
+				mirar_saltar = true
+			else:
+				if Input.is_action_just_released("b_pular"):
+					preparar_saltar = false
+					
+			if mirar_saltar == true:
+				corpo.rotation.z = atan2(observacao.y, observacao.x)
+			else:
+				corpo.scale.y = 1
+				corpo.rotation.z = 0
+			
+		if mirar_saltar and Input.is_action_just_released("bm_esquerdo"):
+			if estamina < 30:
+				estamina = 0
+			else:
+				estamina -= 30
+			var distancia = basico.global_translation.distance_to(mouse_3d.global_translation)
+			var forca = clamp(distancia * forca_pulo, forca_minima, forca_maxima)
+			velocidade.x = vetor_pulo.x * forca
+			velocidade.y = vetor_pulo.y * forca
+
+			preparar_saltar = false
+			mirar_saltar = false
+				
+			aumentar_camera = true
+			diminuir_camera = false
+			saltando = true
+		
+	if saltando == true:
+		tempo_de_espera += 1
+	
+	if tempo_de_espera > 10:
+		if saltando == true and raio_c2.is_colliding():
+			saltando = false
+			tempo_de_espera = 0
+	
+func para_recochetear(delta):
+	var impacto = velocidade.length()
+	var posicao_do_mouse_x = mouse_3d.global_translation.x
+	var posicao_do_jogador_x = basico.global_translation.x
+	
+	if not preparar_saltar:
+		raio_di.enabled = true
+		raio_es.enabled = true
+	else:
+		raio_di.enabled = false
+		raio_es.enabled = false
+	
+	if saltando:
+		if not preparar_saltar and not posicao_do_mouse_x > posicao_do_jogador_x:
+			if raio_di.is_colliding():
+				velocidade.x -= impacto / 2
+		if not preparar_saltar and not posicao_do_mouse_x < posicao_do_jogador_x:
+			if raio_es.is_colliding():
+				velocidade.x += impacto / 2
+	
+func temporizador_de_dano():
+	if not tempo_dano > 19:
+		tempo_dano += 1
+	else:
+		tempo_dano = 0
+	
+func ser_atacado():
+	var det_direita = false
+	var det_esquerda = false
+	var corpo_na_di = raio_di.get_collider()
+	var corpo_na_es = raio_es.get_collider()
+	
+	#para a direita
+	if raio_di.is_colliding():
+		if corpo_na_di.is_in_group("monstro"):
+			det_direita = true
+			temporizador_de_dano()
+			var zumbi = corpo_na_di.get_parent()
+			
+			if tempo_dano > 19:
+				if zumbi.ataque_escolhido == "arranhar":
+					if zumbi.forca_arranhao:
+						pontos_vida -= zumbi.forca_arranhao
+				
+				if zumbi.ataque_escolhido == "morder":
+					if zumbi.forca_mordida:
+						pontos_vida -= zumbi.forca_mordida
+			
+			if zumbi.ataque_escolhido == "agarrar":
+				foi_segurado = true
+			else:
+				foi_segurado = false
+		
+		
+	if not raio_di.is_colliding():
+		det_direita = false
+		if not det_esquerda:
+			foi_segurado = false
+		
+	#para a esquerda
+	if raio_es.is_colliding():
+		if corpo_na_es.is_in_group("monstro"):
+			det_esquerda = true
+			temporizador_de_dano()
+			var zumbi = corpo_na_es.get_parent()
+			
+			if tempo_dano > 19:
+				if zumbi.ataque_escolhido == "arranhar":
+					if zumbi.forca_arranhao:
+						pontos_vida -= zumbi.forca_arranhao
+				
+				if zumbi.ataque_escolhido == "morder":
+					if zumbi.forca_mordida:
+						pontos_vida -= zumbi.forca_mordida
+			
+			if zumbi.ataque_escolhido == "agarrar":
+				foi_segurado = true
+			else:
+				foi_segurado = false
+			
+			
+	if not raio_es.is_colliding():
+		det_esquerda = false
+		if not det_direita:
+			foi_segurado = false
+			
+	
+func para_atacar():
+	var pos_mouse = pegar_posicao_mouse_plano()
+	var observacao = basico.global_translation - mouse_3d.global_translation
+	
+	if not preparar_saltar or not saltando:
+		if not mirar_saltar:
+			if basico.item_selecionado == "fuzil":
+				aumentar_camera = true
+				diminuir_camera = false
+				mirar_atacar = true
+				if Input.is_action_just_pressed("bm_esquerdo"):
+					if estamina < 5:
+						estamina = 0
+					else:
+						estamina -= 5
+			else:
+				mirar_atacar = false
+				
+			if mirar_atacar == true:
+				corpo.rotation.z = atan2(observacao.y, observacao.x)
+			else:
+				corpo.scale.y = 1
+				corpo.rotation.z = 0
+				
+			if basico.item_selecionado == "baioneta":
+				if Input.is_action_just_pressed("bm_esquerdo"):
+					#para tirar dando:
+					for corpo in area_ataque.get_overlapping_bodies():
+						if corpo.is_in_group("monstro"):
+							if basico.item_selecionado == "baioneta":
+								corpo.get_parent().pontos_vida -= 50
+								if corpo.global_translation.x > basico.global_translation.x:
+									corpo.get_parent().chutado_pra_direita()
+								if corpo.global_translation.x < basico.global_translation.x:
+									corpo.get_parent().chutado_pra_esquerda()
+					if estamina < 10:
+						estamina = 0
+					else:
+						estamina -= 10
+	
+	#lado direito
+	if basico.global_translation.x < mouse_3d.global_translation.x:
+		area_ataque.scale.x = 1
+	#lado esquerdo
+	if basico.global_translation.x > mouse_3d.global_translation.x:
+		area_ataque.scale.x = -1
+		
+	
+func aplicando_gravidade(delta):
+	velocidade = basico.move_and_slide(velocidade, Vector3.UP)
+	velocidade.z = 0
+	velocidade.y -= gravidade * delta
+	
+	#para evitar bugs
+	basico.global_translation.z = poscicao_z.global_translation.z
+	poscicao_z.global_translation.x = basico.global_translation.x
+	alvaro.global_translation.y = basico.global_translation.y
+	alvaro.global_translation.z = basico.global_translation.z
+	
+	#depois será adicionado a condição de pulo
+	if raio_c2.is_colliding():
+		sem_chao = false
+		if mover_se == false:
+			velocidade.x = lerp(velocidade.x, 0, desaceleracao * delta)
+	else:
+		sem_chao = true
+	
+	
+func se_morrer():
+	if pontos_vida < 1:
+		pontos_vida = 0
+		variavel_global.estou_vivo = false
+		variavel_global.pa_lfrente = null
+		self.queue_free()
+	
+func _process(delta):
+	pegar_posicao_mouse_plano()
+	fazer_interface_funcionar()
+	recuperar_estamina()
+	if not variavel_global.jogo_pausado:
+		aparencia_primaria()
+	para_atacar()
+	ser_atacado()
+	se_morrer()
+
+func _physics_process(delta):
+	camera_condicao()
+	movimentacao(delta)
+	if not variavel_global.jogo_pausado:
+		if not foi_segurado:
+			para_saltar(delta)
+	para_recochetear(delta)
+	aplicando_gravidade(delta)

@@ -1,0 +1,22 @@
+extends Node
+
+var zoom_mais = false
+var zoom_menos = false
+
+var em_movimento = false
+
+var estou_vivo = false
+
+var dentro_do_jogo = false
+
+var jogo_pausado = false
+
+var classe_escolhida = null
+
+var menu = "principal"
+
+var mapa_atual = null
+
+#pontos de nascimento global
+var pn_1 = false
+

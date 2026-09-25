@@ -1,0 +1,213 @@
+extends Node
+
+var menu_selecionado = "principal"
+
+onready var todos_menus = $todos_menus
+
+#menu principal
+onready var menu_principal = $todos_menus/menu_principal
+onready var b_jogar = $todos_menus/menu_principal/jogar
+onready var b_config = $todos_menus/menu_principal/botao_config
+
+#menu configurações
+onready var menu_config = $todos_menus/menu_config
+onready var b_volta_config = $todos_menus/menu_config/voltar_config
+
+#menu de seleção de mapas
+onready var menu_capitulo = $todos_menus/menu_capitulos
+onready var b_volta_cap = $todos_menus/menu_capitulos/voltar_capitulo
+
+var capitulo_selecionado = null
+onready var nostalgia = $todos_menus/menu_capitulos/HFlowContainer/HBoxContainer/nostalgia
+
+#menu de seleção servidores
+onready var menu_servidores = $todos_menus/menu_servidores
+onready var b_volta_ser = $todos_menus/menu_servidores/voltar_serv
+onready var b_criar_ser = $todos_menus/menu_servidores/b_criar_ser
+onready var b_refrescar = $todos_menus/menu_servidores/b_refrescar
+onready var fileira_1 = $todos_menus/menu_servidores/p_servidores/rolador_fileiras/nf_rolador/contedor_fileiras/fileira_1
+onready var fileira_2 = $todos_menus/menu_servidores/p_servidores/rolador_fileiras/nf_rolador/contedor_fileiras/fileira_2
+var b_servidor: PackedScene = preload("res://data/menus_do_jogo/menu_de_capitulos/botao_servidor.tscn")
+var botao_servidor_atual = null
+
+#menu de criação de servidor
+onready var menu_criacao = $todos_menus/menu_cs
+onready var b_volta_cri = $todos_menus/menu_cs/voltar_criacao
+onready var b_efetivar = $todos_menus/menu_cs/painel_criacao/b_criar
+onready var nome_linha = $todos_menus/menu_cs/painel_criacao/lista_criacao/nome_linha
+
+#menu de entrada no servidor
+onready var menu_entrada = $todos_menus/menu_es
+onready var es_se_nome = $todos_menus/menu_es/painel_entrada/lista_entrada/es_ninguem1
+onready var b_entrar = $todos_menus/menu_es/painel_entrada/b_entrar
+onready var b_volta_ent = $todos_menus/menu_es/voltar_entrada
+
+#cenario 3d de base
+onready var cenario_vazio = $cenario_base
+
+func _ready():
+	variavel_global.jogo_base = self
+	multi_global.network.connect("connection_succeeded", self, "_cliente_conectado")
+	multi_global.network.connect("connection_failed", self, "_falha_conexao")
+	multi_global.network.connect("server_disconnected", self, "_desconectado")
+	
+	
+func se_estiver_jogando():
+	if variavel_global.dentro_do_jogo == false:
+		todos_menus.visible = true
+	else:
+		todos_menus.visible = false
+
+func para_menu_principal():
+	if b_jogar.pressed:
+		variavel_global.menu = "capitulos"
+		
+	if b_config.pressed:
+		variavel_global.menu = "configuracoes"
+		
+	if variavel_global.menu == "principal":
+		menu_principal.visible = true
+	else:
+		menu_principal.visible = false
+		
+func para_menu_configuracoes():
+	if b_volta_config.pressed:
+		variavel_global.menu = "principal"
+		
+	if variavel_global.menu == "configuracoes":
+		menu_config.visible = true
+	else:
+		menu_config.visible = false
+		
+func para_menu_capitulo():
+	if b_volta_cap.pressed:
+		variavel_global.menu = "principal"
+		
+	if variavel_global.menu == "capitulos":
+		menu_capitulo.visible = true
+	else:
+		menu_capitulo.visible = false
+		
+	if nostalgia.pressed:
+		capitulo_selecionado = "nostalgia"
+		multi_global.idg_capitulo = capitulo_selecionado
+		variavel_global.menu = "servidores"
+	
+func para_menu_servidores():
+	if b_volta_ser.pressed:
+		variavel_global.menu = "capitulos"
+		
+	if variavel_global.menu == "servidores":
+		menu_servidores.visible = true
+	else:
+		menu_servidores.visible = false
+		
+	if b_refrescar.pressed:
+	#adicionar função de atualização na interface
+		pass
+	
+func para_criar_servidor():
+	if b_criar_ser.pressed:
+		variavel_global.menu = "criacao_serv"
+	
+	if b_volta_cri.pressed:
+		variavel_global.menu = "servidores"
+	
+	if variavel_global.menu == "criacao_serv":
+		menu_criacao.visible = true
+	else:
+		menu_criacao.visible = false
+		
+		
+	if b_efetivar.pressed:
+		variavel_global.menu = "servidores"
+		var novo_botao = b_servidor.instance()
+		fileira_1.add_child(novo_botao)
+		novo_botao.nome_servidor = nome_linha.text
+		botao_servidor_atual = novo_botao
+		conectar_como_anfitriao()
+		
+func conectar_como_anfitriao():
+	
+	var erro = multi_global.network.create_server(7777, 8)
+	
+	print("create_server retornou:", erro)
+	
+	
+	if erro != OK:
+		print("Erro ao criar servidor.")
+		return
+		
+	print("Servidor criado com sucesso")
+		
+	get_tree().network_peer = multi_global.network
+	
+	print("network_peer definido")
+	
+	multi_global.conectado_como_host = true
+	
+	print("Chamando carregar_mapa()")
+	
+	carregar_mapa()
+		
+func para_entrar_servidor():
+	if variavel_global.menu == "entrar_serv":
+		menu_entrada.visible = true
+		if multi_global.servidor_selecionado != null:
+			es_se_nome.text = multi_global.servidor_selecionado.nome
+	else:
+		menu_entrada.visible = false
+	
+	if multi_global.conectado_como_host:
+		b_entrar.disabled = true
+	else:
+		b_entrar.disabled = false
+		
+	if b_entrar.pressed:
+		variavel_global.menu = "servidores"
+		conectar_como_cliente()
+		
+	if b_volta_ent.pressed:
+		variavel_global.menu = "servidores"
+		
+	
+func conectar_como_cliente():
+	multi_global.network.create_client(
+		multi_global.ip,
+		multi_global.porta
+	)
+	
+	get_tree().network_peer = multi_global.network
+	
+	
+func _cliente_conectado():
+	multi_global.conectado_como_cliente = true
+	carregar_mapa()
+	
+func carregar_mapa():
+	
+	variavel_global.menu = "servidores"
+	
+	var mapa = preload("res://modelos/ab_cenarios/cenario_teste3d.tscn").instance()
+	
+	get_tree().root.add_child(mapa)
+	
+	variavel_global.dentro_do_jogo = true
+	
+	variavel_global.mapa_atual = mapa
+	
+func _falha_conexao():
+	print("Não foi possível conectar.")
+	
+func _desconectado():
+	print("Servidor fechou.")
+	
+func _process(delta):
+	se_estiver_jogando()
+	if not variavel_global.dentro_do_jogo:
+		para_menu_principal()
+		para_menu_configuracoes()
+		para_menu_capitulo()
+		para_menu_servidores()
+		para_criar_servidor()
+		para_entrar_servidor()

@@ -1,0 +1,24 @@
+extends Control
+
+var id_servidor = null
+
+var id_capitulo = null
+
+var nome_servidor = null
+
+var numero_jogadores = null
+
+var senha_servidor = null
+
+onready var titulo_servidor = $titulo_ser
+onready var servidor_botao = $botao_acesso
+
+func quando_clicar_em_mim():
+	if servidor_botao.pressed:
+		variavel_global.menu = "entrar_serv"
+		multi_global.idg_noname = nome_servidor
+		
+	titulo_servidor.text = nome_servidor
+		
+func _process(delta):
+	quando_clicar_em_mim()
